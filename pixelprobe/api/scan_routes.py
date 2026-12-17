@@ -13,10 +13,11 @@ from pixelprobe.auth import auth_required, admin_required
 from pixelprobe.progress_utils import get_scan_progress_redis, clear_scan_progress_redis
 
 from pixelprobe.utils.security import (
-    resolve_authorized_media_file, validate_directory_path,
+    open_authorized_media_file, resolve_authorized_media_file, validate_directory_path,
     PathTraversalError, AuditLogger, validate_json_input
 )
 from pixelprobe.utils.helpers import get_configured_scan_paths
+from pixelprobe.utils.matroska import MATROSKA_EXTENSIONS, check_matroska_bounds
 from pixelprobe.utils.paths import like_prefix
 from pixelprobe.api.scan_launch import launch_directory_scan
 from pixelprobe.services.duplicate_service import duplicate_index_status, duplicate_members
@@ -365,6 +366,27 @@ def get_scan_result(result_id):
         result_dict['last_modified'] = display_dt.isoformat() if display_dt else None
     
     return result_dict
+
+@scan_bp.route('/check-matroska', methods=['POST'])
+@rate_limit("60 per minute")
+@auth_required
+@validate_json_input({
+    'file_path': {'required': True, 'type': str, 'max_length': 1000}
+})
+def check_matroska():
+    """Return a synchronous container-bounds verdict without starting a scan."""
+    try:
+        stream, canonical, _ = open_authorized_media_file(request.get_json()['file_path'])
+        with stream:
+            if os.path.splitext(canonical)[1].lower() not in MATROSKA_EXTENSIONS:
+                return {'error': 'Expected a Matroska or WebM video'}, 400
+            result = check_matroska_bounds(stream)
+    except PathTraversalError:
+        return {'error': 'Invalid or unavailable media path'}, 400
+    except OSError:
+        return {'verdict': 'inconclusive', 'detail': 'Media could not be read'}, 503
+    return {'verdict': result.verdict, 'detail': result.detail}
+
 
 @scan_bp.route('/scan-file', methods=['POST'])
 @rate_limit("5 per minute")

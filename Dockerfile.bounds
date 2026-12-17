@@ -1,0 +1,4 @@
+FROM docker.io/ttlequals0/pixelprobe:2.10.11@sha256:3cab8422436f1c5ba01c5a332b2fd9c1bcba463cbc619d120554897fe8f24c55
+COPY pixelprobe/utils/matroska.py /app/pixelprobe/utils/matroska.py
+COPY pixelprobe/media_checker.py /app/pixelprobe/media_checker.py
+COPY pixelprobe/api/scan_routes.py /app/pixelprobe/api/scan_routes.py

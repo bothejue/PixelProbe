@@ -338,3 +338,16 @@ These are real observations, not defects. PixelProbe discounts them and records 
 - Run heavy scans during off-hours; limit worker count during business hours.
 - Re-scan error files individually and mark false positives as good.
 - Back up the database before major scans.
+
+### Matroska bounds check
+
+`POST /api/check-matroska` accepts the same JSON `file_path` as the single-file
+scan. It checks a Matroska or WebM file under an active scan root and returns
+a JSON `verdict` and `detail` immediately. It does not queue a scan, decode
+streams, or update scan history.
+
+A `corrupt` verdict identifies a declared Segment, leading Cluster, or
+inspected seek offset outside the file or Segment. A `pass` verdict covers
+only these bounds. An `inconclusive` verdict, authorization error, or timeout
+provides no corruption evidence. Hooks should fail a download only when the
+verdict is `corrupt`.

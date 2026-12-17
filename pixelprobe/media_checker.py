@@ -31,6 +31,7 @@ from pixelprobe.utils.security import (
 )
 from pixelprobe.utils.helpers import env_int, env_float
 from pixelprobe.utils.integrity import apply_scan_baseline
+from pixelprobe.utils.matroska import MATROSKA_EXTENSIONS, check_matroska_bounds
 from pixelprobe.utils.paths import is_path_under
 from pixelprobe.services.settings_service import scanner_setting
 from pixelprobe.utils.overrides import retire_stale_override
@@ -1346,11 +1347,22 @@ class PixelProbe:
                 scan_output.extend(output)
                 warning_details = warnings
             elif extension in self.supported_video_formats:
-                is_corrupted, details, tool, output, warnings = self._check_video_corruption(checked_path)
-                corruption_details.extend(details)
-                scan_tool = tool
-                scan_output.extend(output)
-                warning_details = warnings
+                bounds = None
+                if extension in MATROSKA_EXTENSIONS:
+                    with open(checked_path, 'rb') as stream:
+                        bounds = check_matroska_bounds(stream)
+                    scan_output.append(f"Matroska bounds: {bounds.detail}")
+
+                if bounds is not None and bounds.verdict == 'corrupt':
+                    is_corrupted = True
+                    corruption_details.append(bounds.detail)
+                    scan_tool = 'matroska-bounds'
+                else:
+                    is_corrupted, details, tool, output, warnings = self._check_video_corruption(checked_path)
+                    corruption_details.extend(details)
+                    scan_tool = tool
+                    scan_output.extend(output)
+                    warning_details = warnings
             elif extension in self.supported_audio_formats:
                 is_corrupted, details, tool, output, warnings = self._check_audio_corruption(
                     checked_path, file_info['file_size'] or None, display_path=file_path)
